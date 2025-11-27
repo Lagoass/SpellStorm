@@ -8,6 +8,10 @@ public class GameController : MonoBehaviour
 {
     private Stopwatch GameStopwatch = new Stopwatch();
 
+    [Header("Joystick & UI Controls")]
+    public GameObject joystickUI; 
+    public GameObject pauseButtonUI; // --- NOVO: Referência ao botão de Pause
+
     [Header("Player Stats")]
     public PlayerStats playerStats;
     
@@ -60,7 +64,6 @@ public class GameController : MonoBehaviour
     [Tooltip("Distância do player onde o Boss vai nascer.")]
     public float bossSpawnDistance = 15f;
     
-    // Este índice agora é calculado automaticamente no Reset()
     private int bossWaveIndex; 
     // -----------------------------------
 
@@ -91,14 +94,12 @@ public class GameController : MonoBehaviour
             isGamePaused = TogglePause();
         }
         
-        // Checa se a onda acabou
         if (!isGamePaused && !isLevelingUp && Time.time > waveEndTime)
         {
             StartNextWave();
         }
         
         EndGameDefeat();
-        // Vitória é controlada pelo Boss, não por tempo
         LevelUpCheck();
         PickUpRangeSync();
         
@@ -107,13 +108,24 @@ public class GameController : MonoBehaviour
         TimeManagement();
     }
     
+    // --- NOVO: Função para ser chamada pelo clique do botão ---
+    public void OnPauseButtonPressed()
+    {
+        // Só permite pausar se não estiver no level up
+        if (!isLevelingUp)
+        {
+            isGamePaused = TogglePause();
+        }
+    }
+    // ---------------------------------------------------------
+
     void StartNextWave()
     {
         currentWaveIndex++; 
         
         if (currentWaveIndex >= waveConfigs.Count)
         {
-            currentWaveIndex = waveConfigs.Count - 1; // Repete a última se acabar (segurança)
+            currentWaveIndex = waveConfigs.Count - 1; 
             Debug.LogWarning("Todas as ondas completas. Repetindo última onda.");
         }
 
@@ -121,26 +133,21 @@ public class GameController : MonoBehaviour
 
         waveEndTime = Time.time + currentWave.waveDuration;
 
-        // 1. Atualiza o nível de todos os inimigos
         foreach (var enemyStat in allEnemyStats)
         {
             if (enemyStat != null)
                 enemyStat.InitializeForWave(currentWave.enemyStatLevel);
         }
 
-        // 2. Configura o Spawner (para os minions)
         if (enemySpawner != null)
         {
             enemySpawner.StartNewWave(currentWave);
         }
 
-        // 3. --- SPAWN DO BOSS ---
-        // Verifica se chegamos na ÚLTIMA onda da lista
         if (currentWaveIndex == bossWaveIndex)
         {
             SpawnBoss();
         }
-        // ------------------------
     }
 
     void SpawnBoss()
@@ -165,7 +172,7 @@ public class GameController : MonoBehaviour
         Enemy bossScript = boss.GetComponent<Enemy>();
         if (bossScript != null)
         {
-            bossScript.isBoss = true; // Marca como Boss
+            bossScript.isBoss = true; 
         }
         
         Debug.Log("BOSS SPAWNADO!");
@@ -179,6 +186,11 @@ public class GameController : MonoBehaviour
         gameOverScreenVictory.SetActive(true);
         Time.timeScale = 0f; 
         canSpawn = false;
+        
+        // --- ALTERAÇÃO: Esconde Joystick e Botão Pause na Vitória ---
+        if (joystickUI != null) joystickUI.SetActive(false);
+        if (pauseButtonUI != null) pauseButtonUI.SetActive(false); // NOVO
+
         Debug.Log("VITÓRIA! O Boss foi derrotado.");
     }
 
@@ -217,6 +229,11 @@ public class GameController : MonoBehaviour
         {
             isLevelingUp = true;
             canSpawn = false; 
+            
+            // --- ALTERAÇÃO: Esconde Joystick e Botão Pause no Level Up ---
+            if (joystickUI != null) joystickUI.SetActive(false);
+            if (pauseButtonUI != null) pauseButtonUI.SetActive(false); // NOVO
+            
             levelUpController.LevelUpScreen(true);
         }
     }
@@ -237,6 +254,11 @@ public class GameController : MonoBehaviour
             pauseMenu.SetActive(true);
             Time.timeScale = 0f;
             canSpawn = false; 
+            
+            // --- ALTERAÇÃO: Esconde Joystick e Botão Pause no Pause ---
+            if (joystickUI != null) joystickUI.SetActive(false);
+            if (pauseButtonUI != null) pauseButtonUI.SetActive(false); // NOVO
+            
             return true;
         } 
         else 
@@ -244,6 +266,11 @@ public class GameController : MonoBehaviour
             pauseMenu.SetActive(false);
             Time.timeScale = 1f;
             canSpawn = true; 
+            
+            // --- ALTERAÇÃO: Mostra Joystick e Botão Pause no Resume ---
+            if (joystickUI != null) joystickUI.SetActive(true);
+            if (pauseButtonUI != null) pauseButtonUI.SetActive(true); // NOVO
+
             return false;
         }
     }
@@ -252,6 +279,11 @@ public class GameController : MonoBehaviour
     {
         isLevelingUp = false;
         canSpawn = true; 
+        
+        // --- ALTERAÇÃO: Mostra Joystick e Botão Pause ao fechar Level Up ---
+        if (joystickUI != null) joystickUI.SetActive(true);
+        if (pauseButtonUI != null) pauseButtonUI.SetActive(true); // NOVO
+        
         LevelUpCheck(); 
     }
     
@@ -262,11 +294,15 @@ public class GameController : MonoBehaviour
         gameOverScreenDefeat.SetActive(true);
         Time.timeScale = 0f; 
         canSpawn = false; 
+        
+        // --- ALTERAÇÃO: Esconde Joystick e Botão Pause na Derrota ---
+        if (joystickUI != null) joystickUI.SetActive(false);
+        if (pauseButtonUI != null) pauseButtonUI.SetActive(false); // NOVO
     }
 
     public void EndGameVictory()
     {
-        // Vitória agora é via WinGame() chamado pelo Boss
+        // Vitória agora é via WinGame()
     }
 
     public void GoToMainMenu()
@@ -318,17 +354,15 @@ public class GameController : MonoBehaviour
         xpPerLevel = baseXpRequirement;
         currentXpIncrease = initialXpIncrease;
         
-        // --- MUDANÇA: DEFINIÇÃO AUTOMÁTICA DA ONDA DO BOSS ---
         if (waveConfigs != null && waveConfigs.Count > 0)
         {
-            bossWaveIndex = waveConfigs.Count - 1; // A última onda é sempre a do Boss
+            bossWaveIndex = waveConfigs.Count - 1; 
         }
         else
         {
             Debug.LogError("GameController: A lista 'Wave Configs' está vazia!");
             bossWaveIndex = -1;
         }
-        // -----------------------------------------------------
 
         currentWaveIndex = -1; 
         
@@ -337,6 +371,10 @@ public class GameController : MonoBehaviour
         isLevelingUp = false;
         isGamePaused = false;
         canSpawn = true; 
+
+        // --- ALTERAÇÃO: Garante que Joystick e Botão Pause estejam visíveis no Reset ---
+        if (joystickUI != null) joystickUI.SetActive(true);
+        if (pauseButtonUI != null) pauseButtonUI.SetActive(true); // NOVO
 
         gameOverScreen.SetActive(false);
         pauseMenu.SetActive(false);
